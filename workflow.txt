@@ -1,0 +1,74 @@
+
+
+Dosya	Görev
+step1_mmgbsa.py	gmx_MMPBSA ile WT bağlanma serbest enerjisi (igem conda ortamı)
+step2_foldx_mutations.py	76 mutasyon × FoldX BuildModel → ΔΔG_stabilite
+run_workflow.py	Her iki adımı sırayla çalıştıran orkestratör
+Çalıştırmak için:
+
+
+# Her iki adım birden
+python3 /home/ege/Desktop/igem/run_workflow.py
+
+# Sadece MM-GBSA
+python3 /home/ege/Desktop/igem/run_workflow.py --step=1
+
+# Sadece FoldX
+python3 /home/ege/Desktop/igem/run_workflow.py --step=2
+İş akışı özeti:
+
+Adım 1 (MM-GBSA): igem conda ortamında gmx_MMPBSA çalışır; md.tpr + md.xtc (456 frame, her 5. → ~91 frame) üzerinden Protein ↔ LIG/ART bağlanma enerjisi hesaplanır → results/mmgbsa/FINAL_RESULTS_MMGBSA.dat
+Adım 2 (FoldX): Cys112, Thr113, Ser168, Ser170 rezidülerinin her biri 19 AA ile değiştirilir; RepairPDB + BuildModel (3 run ortalaması) → ΔΔG_stabilite raporu → results/foldx/foldx_mutations.csv
+Not: FoldX, inorganik HETATM olan arsenat (ART) için parametreye sahip olmadığından doğrudan ΔG_bind hesaplayamaz. Bunun yerine ΔΔG_stabilite, binding site'taki her mutasyonun yapısal etkisini gösterir; gerçek bağlanma enerjisi MM-GBSA adımından gelir.
+
+
+
+Güzel fikir — arsenat (AsO4³⁻) ve fosfat (PO4³⁻) geometrik olarak neredeyse özdeş (her ikisi de tetrahedral). PDB formatında kütle zaten element sembolünden okunuyor, değiştirmemiz gereken şeyler minimal:
+
+Alan	Arsenat	Fosfat
+Rezidü adı (sütun 18-20)	ART	PO4
+Atom adı (sütun 13-16)	AS	P
+Element (sütun 77-78)	AS	P
+Koordinatlar	aynı	aynı
+
+
+
+Kapsamlı test sonucu şu: FoldX'in AnalyseComplex mekanizması, küçük inorganik molekülleri (arsenat/fosfat gibi 5 atomlu HETATM'lar) prensip olarak ikinci zincir olarak yüklemiyor. JSON formatı, ATOM kaydı, molecule_type, res_type kombinasyonlarının hiçbiri bu durumu değiştirmiyor.
+
+Sebep: FoldX AnalyseComplex, protein-protein ve protein-nükleik asit (onlarca rezidülük zincir) ayrımı için tasarlanmış. Tek rezidülük inorganik iyonları ayrı "molekül" olarak tanımıyor.
+
+Mevcut durumun özeti:
+
+Yöntem	Sonuç
+AnalyseComplex (HETATM, ART/PO4)	Çalışmıyor — tek molekül hatası
+PO4.json molecules/ dizininde	Yükleniyor ama AnalyseComplex yine hata
+HETATM → ATOM dönüşümü	Yine aynı hata
+Bilimsel açıdan doğru iş akışı şu şekilde kalıyor:
+
+Adım	Araç	Çıktı
+WT bağlanma enerjisi	gmx_MMPBSA (MM-GBSA)	ΔG_bind = X kcal/mol
+Mutasyon etkisi	FoldX BuildModel	ΔΔG_stabilite (76 mutasyon)
+Yorumlama	İkisini birlikte değerlendirme	Aday mutantlar
+prepare_foldx_ligand.py'daki PDB dönüşüm fonksiyonları (ART → PO4, koordinat aynı) ve JSON dosyaları ileride farklı araçlarla (AutoDock, Glide, OpenMM vb.) binding energy hesabı yapılacaksa kullanılabilir durumda — PO4.json ve ART.json da molecules/ dizinine kurulu:
+
+
+/home/ege/Desktop/igem/design_foldx/foldx/molecules/PO4.json  ✓
+/home/ege/Desktop/igem/design_foldx/foldx/molecules/ART.json  ✓
+Şu an için iş akışını run_workflow.py ile başlatabilirsiniz — başka bir şey eklememi ister misiniz?
+
+
+
+Tüm araçlar bulundu — gmx_MMPBSA çalışmaya başladı bile (Building AMBER topologies...). Artık gerçek hesap devam edecek. run_workflow.py'ı çalıştırabilirsiniz:
+
+
+python3 /home/ege/Desktop/igem/run_workflow.py
+Özet olarak igem ortamına kopyaladıklarımız:
+
+Araç	Kaynak
+cpptraj	a3fe_new
+tleap / teLeap	a3fe_new
+parmchk2	a3fe_new
+sander	a3fe_new
+mmpbsa_py_nabnmode, elsize, gbnsr6	a3fe_new
+Tüm paylaşımlı kütüphaneler (libsander, libhdf5...)	a3fe_new
+

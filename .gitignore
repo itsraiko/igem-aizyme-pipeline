@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.pyo
+aizyme_pipeline/
+6xl2_md/
+design_foldx/
+results/mmgbsa/*
+!results/mmgbsa/FINAL_RESULTS_MMGBSA.csv
+!results/mmgbsa/gmx_MMPBSA.log
